@@ -25,16 +25,19 @@ fn sample_input_gives_sample_output() {
 fn malformed_input_fails_with_line_number_and_no_output() {
     let output = run(&["tests/data/malformed.txt"]);
 
-    assert!(!output.status.success());
+    assert_eq!(output.status.code(), Some(1));
     assert!(output.stdout.is_empty(), "no partial output");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("line 5"), "stderr was: {stderr}");
+    assert!(
+        stderr.starts_with("Error: line 5: "),
+        "stderr was: {stderr}"
+    );
 }
 
 #[test]
 fn missing_argument_prints_usage() {
     let output = run(&[]);
 
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("usage:"));
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).starts_with("Error: usage:"));
 }

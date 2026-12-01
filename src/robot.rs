@@ -93,7 +93,8 @@ fn cell_ahead(pos: Point, orientation: Orientation, max: Point) -> Option<Point>
 
     let Point { x, y } = pos;
 
-    // + 1 can't overflow: coordinates are at most 50.
+    // + 1 can't overflow: the grid is at most 50 x 50, and a robot that
+    // starts off the grid never runs instructions (see World::add_robot).
     let (x, y) = match orientation {
         N => (x, y + 1),
         S => (x, y.checked_sub(1)?),

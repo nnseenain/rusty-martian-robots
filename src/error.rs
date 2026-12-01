@@ -9,8 +9,11 @@ pub enum Error {
     #[error("could not open {path}: {source}")]
     OpenFile { path: String, source: io::Error },
 
-    #[error("could not read input: {0}")]
-    Read(#[from] io::Error),
+    #[error("line {line}: could not read input: {source}")]
+    Read { line: usize, source: io::Error },
+
+    #[error("could not write output: {0}")]
+    Write(io::Error),
 
     #[error("input is empty: expected the grid size on line 1")]
     MissingGrid,
@@ -24,6 +27,9 @@ pub enum Error {
 
     #[error("line 1: grid size {x} {y} is too big (the maximum coordinate is {max})")]
     GridTooLarge { x: u8, y: u8, max: u8 },
+
+    #[error("line {line}: robot position {x} {y} is too big (the maximum coordinate is {max})")]
+    PositionTooLarge { line: usize, x: u8, y: u8, max: u8 },
 
     #[error("line {line}: expected the instructions for the robot on line {position_line}")]
     MissingInstructions { line: usize, position_line: usize },

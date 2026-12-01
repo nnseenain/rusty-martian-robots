@@ -67,7 +67,8 @@ mod tests {
     use crate::robot::Orientation::*;
 
     // Regression: scents used to live in a Vec<Vec<bool>> allocated [y][x]
-    // but indexed [x][y], so these panicked on any grid that wasn't square.
+    // but indexed [x][y]. On a grid that wasn't square, a scent lookup at
+    // an x beyond max_y (or a y beyond max_x) went out of bounds and panicked.
 
     #[test]
     fn lost_off_east_edge_of_wide_grid() {
@@ -131,11 +132,12 @@ mod tests {
     #[test]
     fn robot_starting_off_the_grid_is_lost_without_leaving_a_scent() {
         let mut world = World::new(Point { x: 5, y: 3 });
-        world.add_robot(Robot::new(9, 9, N), &[F]);
+        // Facing W, F would bring it onto the grid at (5, 1) if it ran.
+        world.add_robot(Robot::new(6, 1, W), &[F]);
 
         let robot = &world.robots()[0];
         assert!(robot.is_lost);
-        assert_eq!(robot.pos, Point { x: 9, y: 9 });
+        assert_eq!(robot.pos, Point { x: 6, y: 1 });
         assert!(world.scents.is_empty());
     }
 }

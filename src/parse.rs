@@ -1,4 +1,4 @@
-use std::io::{self, BufRead};
+use std::io::BufRead;
 
 use crate::error::Error;
 use crate::robot::{Instruction, Orientation, Robot};
@@ -29,7 +29,14 @@ struct InitialRobotLocation {
 /// world with every robot's final state.
 pub fn run(input: impl BufRead) -> Result<World, Error> {
     // Pair each line with its line number (from 1) for error messages.
-    let mut lines = input.lines().enumerate().map(|(i, line)| (i + 1, line));
+    let mut lines = input.lines().enumerate().map(|(i, line)| {
+        let line_no = i + 1;
+        line.map(|text| (line_no, text))
+            .map_err(|source| Error::Read {
+                line: line_no,
+                source,
+            })
+    });
     let GridMaxPos { x, y } = get_grid_max_pos(&mut lines)?;
 
     let mut world = World::new(Point { x, y });
@@ -46,10 +53,9 @@ fn normalise_whitespace(line: &str) -> String {
 }
 
 fn get_grid_max_pos(
-    lines: &mut impl Iterator<Item = (usize, io::Result<String>)>,
+    lines: &mut impl Iterator<Item = Result<(usize, String), Error>>,
 ) -> Result<GridMaxPos, Error> {
-    let (line_no, first_line) = lines.next().ok_or(Error::MissingGrid)?;
-    let first_line = first_line?;
+    let (line_no, first_line) = lines.next().ok_or(Error::MissingGrid)??;
 
     let max_pos = normalise_whitespace(&first_line)
         .parse::<GridMaxPos>()
@@ -72,10 +78,10 @@ fn get_grid_max_pos(
 
 fn process_instructions(
     world: &mut World,
-    lines: &mut impl Iterator<Item = (usize, io::Result<String>)>,
+    lines: &mut impl Iterator<Item = Result<(usize, String), Error>>,
 ) -> Result<(), Error> {
-    while let Some((line1_no, line1)) = lines.next() {
-        let line1 = line1?;
+    while let Some(line1) = lines.next() {
+        let (line1_no, line1) = line1?;
 
         // Blank lines between robots are allowed (the spec's own sample has
         // them). The line straight after a position is always its
@@ -92,18 +98,30 @@ fn process_instructions(
                 found: line1.clone(),
             })?;
 
+        // Above 50 breaks the spec outright, so it's bad input. A start
+        // within 50 but outside this grid is the spec's grey area: World
+        // reports that robot as LOST (see World::add_robot).
+        if x > MAX_COORDINATE || y > MAX_COORDINATE {
+            return Err(Error::PositionTooLarge {
+                line: line1_no,
+                x,
+                y,
+                max: MAX_COORDINATE,
+            });
+        }
+
         let (line2_no, line2) = lines.next().ok_or(Error::MissingInstructions {
             line: line1_no + 1,
             position_line: line1_no,
-        })?;
+        })??;
 
-        let line2 = line2?;
         let line2 = line2.trim();
+        let length = line2.chars().count();
 
-        if line2.len() >= MAX_INSTRUCTION_LENGTH {
+        if length >= MAX_INSTRUCTION_LENGTH {
             return Err(Error::InstructionsTooLong {
                 line: line2_no,
-                length: line2.len(),
+                length,
                 max: MAX_INSTRUCTION_LENGTH,
             });
         }
@@ -194,6 +212,44 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn length_counts_characters_not_bytes() {
+        // 50 two-byte characters: under the limit, so it fails as an unknown
+        // instruction rather than as too long.
+        let input = format!("5 3\n1 1 N\n{}\n", "é".repeat(50));
+        assert!(matches!(
+            error(&input),
+            Error::UnknownInstruction { line: 3, .. }
+        ));
+    }
+
+    #[test]
+    fn robot_coordinate_above_50_is_an_error() {
+        assert!(matches!(
+            error("50 50\n51 0 W\nF\n"),
+            Error::PositionTooLarge {
+                line: 2,
+                x: 51,
+                y: 0,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn robot_within_50_but_outside_the_grid_is_lost() {
+        assert_eq!(output("5 3\n50 50 N\nF\n"), "50 50 N LOST");
+    }
+
+    #[test]
+    fn unreadable_line_reports_its_line_number() {
+        let input: &[u8] = b"5 3\n1 1 E\n\xFF\n";
+        let Err(Error::Read { line, .. }) = run(input) else {
+            panic!("expected a read error");
+        };
+        assert_eq!(line, 3);
     }
 
     #[test]
