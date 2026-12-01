@@ -156,4 +156,91 @@ mod tests {
         let input = "5 3\n1 1 E\n\n2 2 N\nF\n";
         assert_eq!(output(input), "1 1 E\n2 3 N");
     }
+
+    fn error(input: &str) -> Error {
+        match run(input.as_bytes()) {
+            Ok(_) => panic!("expected an error for {input:?}"),
+            Err(error) => error,
+        }
+    }
+
+    #[test]
+    fn any_whitespace_separates_fields() {
+        let input = "  5 \t 3  \n1   1\tE\n  RFRFRFRF  \n";
+        assert_eq!(output(input), "1 1 E");
+    }
+
+    #[test]
+    fn largest_grid_is_allowed() {
+        assert_eq!(output("50 50\n50 50 N\nL\n"), "50 50 W");
+    }
+
+    #[test]
+    fn grid_larger_than_50_is_rejected() {
+        assert!(matches!(error("51 3\n"), Error::GridTooLarge { x: 51, .. }));
+    }
+
+    #[test]
+    fn instructions_must_be_fewer_than_100_characters() {
+        let ok = format!("5 3\n1 1 N\n{}\n", "L".repeat(99));
+        assert_eq!(output(&ok), "1 1 E");
+
+        let too_long = format!("5 3\n1 1 N\n{}\n", "L".repeat(100));
+        assert!(matches!(
+            error(&too_long),
+            Error::InstructionsTooLong {
+                line: 3,
+                length: 100,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn empty_input_is_an_error() {
+        assert!(matches!(error(""), Error::MissingGrid));
+    }
+
+    #[test]
+    fn malformed_grid_reports_line_1() {
+        assert!(matches!(error("5\n"), Error::Malformed { line: 1, .. }));
+    }
+
+    #[test]
+    fn malformed_position_reports_its_line() {
+        for bad in ["1 1", "1 1 X", "1 1 e", "-1 1 N", "300 1 N", "1 1 N extra"] {
+            let input = format!("5 3\n\n{bad}\nF\n");
+            assert!(
+                matches!(error(&input), Error::Malformed { line: 3, .. }),
+                "{bad:?} should be rejected on line 3"
+            );
+        }
+    }
+
+    #[test]
+    fn missing_instruction_line_is_an_error() {
+        assert!(matches!(
+            error("5 3\n1 1 E"),
+            Error::MissingInstructions {
+                line: 3,
+                position_line: 2
+            }
+        ));
+    }
+
+    #[test]
+    fn unknown_instruction_reports_its_line_and_letter() {
+        let Error::UnknownInstruction { line, instruction } = error("5 3\n1 1 E\nFFX\n") else {
+            panic!("expected UnknownInstruction");
+        };
+        assert_eq!((line, instruction.as_str()), (3, "X"));
+    }
+
+    #[test]
+    fn space_inside_instructions_is_an_unknown_instruction() {
+        assert!(matches!(
+            error("5 3\n1 1 E\nFF RR\n"),
+            Error::UnknownInstruction { line: 3, .. }
+        ));
+    }
 }

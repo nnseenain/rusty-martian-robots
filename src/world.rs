@@ -90,4 +90,52 @@ mod tests {
         assert_eq!(robot.pos, Point { x: 1, y: 5 });
         assert!(world.has_scent(Point { x: 1, y: 5 }));
     }
+
+    #[test]
+    fn scent_makes_a_later_robot_ignore_the_move_off_the_grid() {
+        let mut world = World::new(Point { x: 5, y: 3 });
+        world.add_robot(Robot::new(0, 3, N), &[F]);
+
+        // Off the west edge (ignored), turn N, off the north edge (ignored),
+        // then turn round and move S, which is still allowed.
+        world.add_robot(Robot::new(0, 3, W), &[F, R, F, L, L, F]);
+
+        let robot = &world.robots()[1];
+        assert!(!robot.is_lost);
+        assert_eq!(robot.pos, Point { x: 0, y: 2 });
+        assert_eq!(robot.orientation, S);
+    }
+
+    #[test]
+    fn scent_only_protects_the_point_it_was_left_at() {
+        let mut world = World::new(Point { x: 5, y: 3 });
+        world.add_robot(Robot::new(0, 3, N), &[F]);
+        world.add_robot(Robot::new(1, 3, N), &[F]);
+
+        let robot = &world.robots()[1];
+        assert!(robot.is_lost);
+        assert!(world.has_scent(Point { x: 1, y: 3 }));
+    }
+
+    #[test]
+    fn lost_robot_ignores_its_remaining_instructions() {
+        let mut world = World::new(Point { x: 5, y: 3 });
+        world.add_robot(Robot::new(5, 3, E), &[F, L, F]);
+
+        let robot = &world.robots()[0];
+        assert!(robot.is_lost);
+        assert_eq!(robot.pos, Point { x: 5, y: 3 });
+        assert_eq!(robot.orientation, E);
+    }
+
+    #[test]
+    fn robot_starting_off_the_grid_is_lost_without_leaving_a_scent() {
+        let mut world = World::new(Point { x: 5, y: 3 });
+        world.add_robot(Robot::new(9, 9, N), &[F]);
+
+        let robot = &world.robots()[0];
+        assert!(robot.is_lost);
+        assert_eq!(robot.pos, Point { x: 9, y: 9 });
+        assert!(world.scents.is_empty());
+    }
 }

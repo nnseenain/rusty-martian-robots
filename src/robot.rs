@@ -116,6 +116,34 @@ mod tests {
         Point { x, y }
     }
 
+    fn turned(orientation: Orientation, instructions: &[Instruction]) -> Orientation {
+        let world = World::new(MAX);
+        let mut robot = Robot::new(2, 2, orientation);
+        for instruction in instructions {
+            robot.handle_instruction(instruction, &world);
+        }
+        assert_eq!(robot.pos, p(2, 2), "turning must not move the robot");
+        robot.orientation
+    }
+
+    #[test]
+    fn left_turns_anticlockwise() {
+        use Instruction::L;
+        assert_eq!(turned(N, &[L]), W);
+        assert_eq!(turned(W, &[L]), S);
+        assert_eq!(turned(S, &[L]), E);
+        assert_eq!(turned(E, &[L]), N);
+    }
+
+    #[test]
+    fn right_turns_clockwise() {
+        use Instruction::R;
+        assert_eq!(turned(N, &[R]), E);
+        assert_eq!(turned(E, &[R]), S);
+        assert_eq!(turned(S, &[R]), W);
+        assert_eq!(turned(W, &[R]), N);
+    }
+
     #[test]
     fn displays_position_and_orientation_with_no_trailing_space() {
         let robot = Robot::new(1, 1, E);
