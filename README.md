@@ -2,7 +2,7 @@
 
 ## Intro
 
-This is a Rust implementation of the Martian Robots tech challenge. I wrote the original commit fully by hand, with the idea of then using an agent as a pair programmer to discuss any bugs, how to fix them and possible enhancements.
+This is a Rust implementation of the Martian Robots tech challenge. I wrote the [original commit](https://github.com/nnseenain/rusty-martian-robots/blob/df570df/src/main.rs) fully by hand, with the idea of then using an agent as a pair programmer to discuss any bugs, how to fix them and possible enhancements. You can [see everything that changed since](https://github.com/nnseenain/rusty-martian-robots/compare/df570df...main), one commit at a time.
 
 ### Why Rust?
 
@@ -81,13 +81,17 @@ I used derive macros from three widely used crates to avoid boilerplate I'd othe
 - **An enum with exhaustive matching for instructions.** Extensibility was the first thing I considered on reading the spec. Any new variant added to `Instruction` has to be handled in the instruction `match`, or the code won't compile. I deliberately left out a `T` (turn around) instruction: it's simple to add, but I didn't want it to interfere with your test cases, and it's a good example to build together in person.
 - **`u8` coordinates.** Coordinates are 0 to 50 and never negative, so parsing rejects negative and oversized values for free, and an explicit check enforces the 50 limit.
 - **Storing every robot.** Only final positions are output, so one robot reused for each input would have been enough. I kept them all so they can be queried for future features, like the rendered grid below. The cost is memory that grows with the number of robots.
-- **Working with the AI** (Claude Opus 5.5 as pair programmer, ChatGPT Sol 6.2 as an independent reviewer):
-  - Claude caught a crash my sample run missed: scents were stored in a grid indexed the wrong way round, so any grid that wasn't square could panic. It's fixed, with regression tests.
-  - Both Claude and ChatGPT suggested dropping parse-display and strum. I kept them and normalised whitespace before parsing instead.
-  - Claude also caught a trailing space on every robot that wasn't lost (which would fail an exact output check), and a blank line silently dropping every robot after it.
-  - ChatGPT suggested `i16` coordinates for simpler arithmetic. I kept `u8` for the free validation.
-  - Claude suggested separating where a robot moves from what happens at the edge, so the scent rule lives in one place instead of four, which also makes new movement commands easy to add.
-  - My original instinct to reject coordinates above 50, which Claude first argued against, turned out to be right.
+
+## Working with the AI
+
+Claude Opus 5.5 was my pair programmer and ChatGPT Sol 6.2 an independent reviewer.
+
+- Claude caught a crash my sample run missed: scents were stored in a grid indexed the wrong way round, so any grid that wasn't square could panic. It's fixed, with regression tests.
+- Both Claude and ChatGPT suggested dropping parse-display and strum. I kept them and normalised whitespace before parsing instead.
+- Claude also caught a trailing space on every robot that wasn't lost (which would fail an exact output check), and a blank line silently dropping every robot after it.
+- ChatGPT suggested `i16` coordinates for simpler arithmetic. I kept `u8` for the free validation.
+- Claude suggested separating where a robot moves from what happens at the edge, so the scent rule lives in one place instead of four, which also makes new movement commands easy to add.
+- My original instinct to reject coordinates above 50, which Claude first argued against, turned out to be right.
 
 ## With more time
 
