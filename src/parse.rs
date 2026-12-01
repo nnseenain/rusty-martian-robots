@@ -4,7 +4,7 @@ use std::io::{self, BufRead};
 use crate::robot::{Instruction, Orientation, Robot};
 use crate::world::{Point, World};
 
-const GRID_BOUNDS: Point = (50, 50);
+const GRID_BOUNDS: Point = Point { x: 50, y: 50 };
 
 #[derive(Debug, parse_display::FromStr)]
 #[display("{x} {y}")]
@@ -27,7 +27,7 @@ pub fn run(input: impl BufRead) -> Result<World, Box<dyn Error>> {
     let mut lines = input.lines();
     let GridMaxPos { x, y } = get_grid_max_pos(&mut lines)?;
 
-    let mut world = World::new((x, y));
+    let mut world = World::new(Point { x, y });
     process_instructions(&mut world, &mut lines)?;
 
     Ok(world)
@@ -46,7 +46,7 @@ fn get_grid_max_pos(
     let first_line = lines.next().ok_or("Could not read first line.")??;
     let max_pos = normalise_whitespace(&first_line).parse::<GridMaxPos>()?;
 
-    if max_pos.x > GRID_BOUNDS.0 || max_pos.y > GRID_BOUNDS.1 {
+    if max_pos.x > GRID_BOUNDS.x || max_pos.y > GRID_BOUNDS.y {
         return Err("Grid size was out of bounds".into());
     }
 

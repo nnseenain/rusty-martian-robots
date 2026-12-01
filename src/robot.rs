@@ -24,7 +24,7 @@ pub struct Robot {
 impl Robot {
     pub fn new(x: u8, y: u8, orientation: Orientation) -> Self {
         Self {
-            pos: (x, y),
+            pos: Point { x, y },
             orientation,
             is_lost: false,
         }
@@ -33,8 +33,8 @@ impl Robot {
     pub fn handle_instruction(&mut self, instruction: &Instruction, world: &World) {
         use Orientation::*;
 
-        let (x, y) = self.pos;
-        let (max_x, max_y) = world.max_pos();
+        let Point { x, y } = self.pos;
+        let Point { x: max_x, y: max_y } = world.max_pos();
 
         match instruction {
             // Left
@@ -55,17 +55,17 @@ impl Robot {
 
             // Forwards
             Instruction::F => match self.orientation {
-                N if y < max_y => self.pos.1 += 1,
-                N if !world.is_lost_at(self.pos) => self.is_lost = true,
+                N if y < max_y => self.pos.y += 1,
+                N if !world.has_scent(self.pos) => self.is_lost = true,
 
-                S if y > 0 => self.pos.1 -= 1,
-                S if !world.is_lost_at(self.pos) => self.is_lost = true,
+                S if y > 0 => self.pos.y -= 1,
+                S if !world.has_scent(self.pos) => self.is_lost = true,
 
-                E if x < max_x => self.pos.0 += 1,
-                E if !world.is_lost_at(self.pos) => self.is_lost = true,
+                E if x < max_x => self.pos.x += 1,
+                E if !world.has_scent(self.pos) => self.is_lost = true,
 
-                W if x > 0 => self.pos.0 -= 1,
-                W if !world.is_lost_at(self.pos) => self.is_lost = true,
+                W if x > 0 => self.pos.x -= 1,
+                W if !world.has_scent(self.pos) => self.is_lost = true,
 
                 // If here, then we've detected a lost robot scent and so do nothing
                 N | S | E | W => {}
@@ -78,7 +78,7 @@ impl Robot {
 
         println!(
             "{} {} {} {}",
-            self.pos.0, self.pos.1, self.orientation, lost_text
+            self.pos.x, self.pos.y, self.orientation, lost_text
         );
     }
 }
