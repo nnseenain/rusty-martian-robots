@@ -161,6 +161,13 @@ impl Robot {
     }
 }
 
+/// The spec says fields are "separated by whitespace", but the
+/// parse_display format expects single spaces, so collapse any run of
+/// spaces/tabs (and trim the ends) before parsing.
+fn normalise_whitespace(line: &str) -> String {
+    line.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn get_file_lines() -> Result<FileLines, Box<dyn Error>> {
     let file_path = args_os().nth(1).ok_or("Missing input file.")?;
     let file = File::open(file_path)?;
@@ -171,7 +178,7 @@ fn get_file_lines() -> Result<FileLines, Box<dyn Error>> {
 
 fn get_grid_max_pos(lines: &mut FileLines) -> Result<GridMaxPos, Box<dyn Error>> {
     let first_line = lines.next().ok_or("Could not read first line.")??;
-    let max_pos = first_line.parse::<GridMaxPos>()?;
+    let max_pos = normalise_whitespace(&first_line).parse::<GridMaxPos>()?;
 
     if max_pos.x > GRID_BOUNDS.0 || max_pos.y > GRID_BOUNDS.1 {
         return Err("Grid size was out of bounds".into());
@@ -187,7 +194,7 @@ fn process_instructions(world: &mut World, lines: &mut FileLines) -> Result<(), 
             break;
         }
 
-        let location = line1.parse::<InitialRobotLocation>()?;
+        let location = normalise_whitespace(&line1).parse::<InitialRobotLocation>()?;
 
         let line2 = lines
             .next()
@@ -201,6 +208,8 @@ fn process_instructions(world: &mut World, lines: &mut FileLines) -> Result<(), 
 
         let instructions = line2
             .trim()
+            // split("") yields an empty &str at each end ("", "L", "R", "F", ""),
+            // so drop those before parsing each character as an Instruction.
             .split("")
             .filter(|char| !char.is_empty())
             .map(|char| char.parse::<Instruction>())
