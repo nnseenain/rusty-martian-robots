@@ -1,10 +1,14 @@
-use std::error::Error;
 use std::io::{self, BufRead};
 
+use crate::error::Error;
 use crate::robot::{Instruction, Orientation, Robot};
 use crate::world::{Point, World};
 
-const GRID_BOUNDS: Point = Point { x: 50, y: 50 };
+/// The spec: "The maximum value for any coordinate is 50."
+const MAX_COORDINATE: u8 = 50;
+
+/// The spec: "All instruction strings will be less than 100 characters".
+const MAX_INSTRUCTION_LENGTH: usize = 100;
 
 #[derive(Debug, parse_display::FromStr)]
 #[display("{x} {y}")]
@@ -23,8 +27,9 @@ struct InitialRobotLocation {
 
 /// Reads the whole input and runs each robot in turn, returning the
 /// world with every robot's final state.
-pub fn run(input: impl BufRead) -> Result<World, Box<dyn Error>> {
-    let mut lines = input.lines();
+pub fn run(input: impl BufRead) -> Result<World, Error> {
+    // Pair each line with its line number (from 1) for error messages.
+    let mut lines = input.lines().enumerate().map(|(i, line)| (i + 1, line));
     let GridMaxPos { x, y } = get_grid_max_pos(&mut lines)?;
 
     let mut world = World::new(Point { x, y });
@@ -41,13 +46,25 @@ fn normalise_whitespace(line: &str) -> String {
 }
 
 fn get_grid_max_pos(
-    lines: &mut impl Iterator<Item = io::Result<String>>,
-) -> Result<GridMaxPos, Box<dyn Error>> {
-    let first_line = lines.next().ok_or("Could not read first line.")??;
-    let max_pos = normalise_whitespace(&first_line).parse::<GridMaxPos>()?;
+    lines: &mut impl Iterator<Item = (usize, io::Result<String>)>,
+) -> Result<GridMaxPos, Error> {
+    let (line_no, first_line) = lines.next().ok_or(Error::MissingGrid)?;
+    let first_line = first_line?;
 
-    if max_pos.x > GRID_BOUNDS.x || max_pos.y > GRID_BOUNDS.y {
-        return Err("Grid size was out of bounds".into());
+    let max_pos = normalise_whitespace(&first_line)
+        .parse::<GridMaxPos>()
+        .map_err(|_| Error::Malformed {
+            line: line_no,
+            expected: r#"the grid size, like "5 3""#,
+            found: first_line.clone(),
+        })?;
+
+    if max_pos.x > MAX_COORDINATE || max_pos.y > MAX_COORDINATE {
+        return Err(Error::GridTooLarge {
+            x: max_pos.x,
+            y: max_pos.y,
+            max: MAX_COORDINATE,
+        });
     }
 
     Ok(max_pos)
@@ -55,9 +72,9 @@ fn get_grid_max_pos(
 
 fn process_instructions(
     world: &mut World,
-    lines: &mut impl Iterator<Item = io::Result<String>>,
-) -> Result<(), Box<dyn Error>> {
-    while let Some(line1) = lines.next() {
+    lines: &mut impl Iterator<Item = (usize, io::Result<String>)>,
+) -> Result<(), Error> {
+    while let Some((line1_no, line1)) = lines.next() {
         let line1 = line1?;
 
         // Blank lines between robots are allowed (the spec's own sample has
@@ -67,17 +84,28 @@ fn process_instructions(
             continue;
         }
 
-        let InitialRobotLocation { x, y, orientation } =
-            normalise_whitespace(&line1).parse::<InitialRobotLocation>()?;
+        let InitialRobotLocation { x, y, orientation } = normalise_whitespace(&line1)
+            .parse::<InitialRobotLocation>()
+            .map_err(|_| Error::Malformed {
+                line: line1_no,
+                expected: r#"a robot position, like "1 1 E""#,
+                found: line1.clone(),
+            })?;
 
-        let line2 = lines
-            .next()
-            .ok_or("Second line for instructions missing in this pair.")??;
+        let (line2_no, line2) = lines.next().ok_or(Error::MissingInstructions {
+            line: line1_no + 1,
+            position_line: line1_no,
+        })?;
 
+        let line2 = line2?;
         let line2 = line2.trim();
 
-        if line2.len() >= 100 {
-            return Err("Instruction string was 100 characters or more.".into());
+        if line2.len() >= MAX_INSTRUCTION_LENGTH {
+            return Err(Error::InstructionsTooLong {
+                line: line2_no,
+                length: line2.len(),
+                max: MAX_INSTRUCTION_LENGTH,
+            });
         }
 
         let instructions = line2
@@ -85,7 +113,13 @@ fn process_instructions(
             // so drop those before parsing each character as an Instruction.
             .split("")
             .filter(|char| !char.is_empty())
-            .map(|char| char.parse::<Instruction>())
+            .map(|char| {
+                char.parse::<Instruction>()
+                    .map_err(|_| Error::UnknownInstruction {
+                        line: line2_no,
+                        instruction: char.to_string(),
+                    })
+            })
             .collect::<Result<Vec<Instruction>, _>>()?;
 
         world.add_robot(Robot::new(x, y, orientation), &instructions);
