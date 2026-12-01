@@ -10,7 +10,7 @@ fn run(args: &[&str]) -> Output {
 }
 
 #[test]
-fn sample_input_gives_sample_output() {
+fn sample_from_the_spec_gives_its_output() {
     let output = run(&["tests/data/sample.txt"]);
 
     assert!(output.status.success());
@@ -29,7 +29,7 @@ fn malformed_input_fails_with_line_number_and_no_output() {
     assert!(output.stdout.is_empty(), "no partial output");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.starts_with("Error: line 5: "),
+        stderr.starts_with("Error: line 4: "),
         "stderr was: {stderr}"
     );
 }

@@ -83,9 +83,10 @@ fn process_instructions(
     while let Some(line1) = lines.next() {
         let (line1_no, line1) = line1?;
 
-        // Blank lines between robots are allowed (the spec's own sample has
-        // them). The line straight after a position is always its
-        // instructions, though, so an empty one there means no moves.
+        // The spec doesn't mention blank lines, so skip any between robots
+        // (or at the end of the file) rather than dropping later robots.
+        // The line straight after a position is always its instructions,
+        // though, so an empty one there means no moves.
         if line1.trim().is_empty() {
             continue;
         }
@@ -155,6 +156,12 @@ mod tests {
         let world = run(input.as_bytes()).expect("input should be valid");
         let lines: Vec<String> = world.robots().iter().map(|r| r.to_string()).collect();
         lines.join("\n")
+    }
+
+    #[test]
+    fn sample_from_the_spec() {
+        let input = "5 3\n1 1 E\nRFRFRFRF\n3 2 N\nFRRFLLFFRRFLL\n0 3 W\nLLFFFLFLFL\n";
+        assert_eq!(output(input), "1 1 E\n3 3 N LOST\n2 3 S");
     }
 
     #[test]
