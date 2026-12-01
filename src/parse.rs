@@ -266,7 +266,13 @@ mod tests {
 
     #[test]
     fn malformed_grid_reports_line_1() {
-        assert!(matches!(error("5\n"), Error::Malformed { line: 1, .. }));
+        for bad in ["5", "5 3 1", "-5 3", "5 -3", "256 3"] {
+            let input = format!("{bad}\n1 1 E\nF\n");
+            assert!(
+                matches!(error(&input), Error::Malformed { line: 1, .. }),
+                "{bad:?} should be rejected on line 1"
+            );
+        }
     }
 
     #[test]
