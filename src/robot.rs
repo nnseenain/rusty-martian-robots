@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::world::{Point, World};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString, strum::Display)]
@@ -68,14 +70,19 @@ impl Robot {
             None => self.is_lost = true,
         }
     }
+}
 
-    pub fn print_output(&self) {
-        let lost_text = if self.is_lost { "LOST" } else { "" };
+/// The output line for a robot: "x y orientation", plus " LOST" if it
+/// fell off the grid.
+impl fmt::Display for Robot {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let lost_text = if self.is_lost { " LOST" } else { "" };
 
-        println!(
-            "{} {} {} {}",
+        write!(
+            f,
+            "{} {} {}{}",
             self.pos.x, self.pos.y, self.orientation, lost_text
-        );
+        )
     }
 }
 
@@ -107,6 +114,19 @@ mod tests {
 
     fn p(x: u8, y: u8) -> Point {
         Point { x, y }
+    }
+
+    #[test]
+    fn displays_position_and_orientation_with_no_trailing_space() {
+        let robot = Robot::new(1, 1, E);
+        assert_eq!(robot.to_string(), "1 1 E");
+    }
+
+    #[test]
+    fn displays_lost_after_orientation() {
+        let mut robot = Robot::new(3, 3, N);
+        robot.is_lost = true;
+        assert_eq!(robot.to_string(), "3 3 N LOST");
     }
 
     #[test]

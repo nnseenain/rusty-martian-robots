@@ -12,7 +12,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let file = File::open(file_path)?;
 
     let world = parse::run(BufReader::new(file))?;
-    world.print_robot_locations();
+    for robot in world.robots() {
+        println!("{robot}");
+    }
 
     Ok(())
 }

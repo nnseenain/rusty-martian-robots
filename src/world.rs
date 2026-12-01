@@ -33,7 +33,6 @@ impl World {
         self.scents.contains(&pos)
     }
 
-    #[cfg(test)]
     pub fn robots(&self) -> &[Robot] {
         &self.robots
     }
@@ -58,12 +57,6 @@ impl World {
         }
 
         self.robots.push(robot);
-    }
-
-    pub fn print_robot_locations(&self) {
-        for robot in &self.robots {
-            robot.print_output();
-        }
     }
 }
 
