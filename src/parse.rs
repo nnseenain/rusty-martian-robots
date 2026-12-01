@@ -59,8 +59,12 @@ fn process_instructions(
 ) -> Result<(), Box<dyn Error>> {
     while let Some(line1) = lines.next() {
         let line1 = line1?;
+
+        // Blank lines between robots are allowed (the spec's own sample has
+        // them). The line straight after a position is always its
+        // instructions, though, so an empty one there means no moves.
         if line1.trim().is_empty() {
-            break;
+            continue;
         }
 
         let InitialRobotLocation { x, y, orientation } =
@@ -88,4 +92,34 @@ fn process_instructions(
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Runs `input` and returns the output lines joined with newlines.
+    fn output(input: &str) -> String {
+        let world = run(input.as_bytes()).expect("input should be valid");
+        let lines: Vec<String> = world.robots().iter().map(|r| r.to_string()).collect();
+        lines.join("\n")
+    }
+
+    #[test]
+    fn sample_with_blank_lines_between_robots() {
+        let input = "5 3\n1 1 E\nRFRFRFRF\n\n3 2 N\nFRRFLLFFRRFLL\n\n0 3 W\nLLFFFLFLFL\n";
+        assert_eq!(output(input), "1 1 E\n3 3 N LOST\n2 3 S");
+    }
+
+    #[test]
+    fn several_blank_lines_and_trailing_blank_lines_are_skipped() {
+        let input = "5 3\n\n\n1 1 E\nF\n  \n\t\n2 2 N\nF\n\n\n";
+        assert_eq!(output(input), "2 1 E\n2 3 N");
+    }
+
+    #[test]
+    fn empty_instruction_line_means_no_moves() {
+        let input = "5 3\n1 1 E\n\n2 2 N\nF\n";
+        assert_eq!(output(input), "1 1 E\n2 3 N");
+    }
 }
